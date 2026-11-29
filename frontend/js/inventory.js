@@ -2,6 +2,7 @@
 
 const InventoryModule = {
   currentSort: 'margin',
+  pendingCsvProducts: [],
 
   renderDropdown() {
     const invSelect = document.getElementById('inventoryCategoryFilter');
@@ -316,5 +317,117 @@ const InventoryModule = {
     } catch (err) {
       App.showToast('हटाने में त्रुटि: ' + err.message, 'error');
     }
+  },
+
+  // ==================== CSV IMPORT & EXPORT ====================
+  openCsvImportModal() {
+    this.pendingCsvProducts = [];
+    const fileInput = document.getElementById('csvFileInput');
+    const previewBox = document.getElementById('csvPreviewContainer');
+    const previewList = document.getElementById('csvPreviewList');
+    const previewSummary = document.getElementById('csvPreviewSummary');
+    const confirmBtn = document.getElementById('confirmCsvImportBtn');
+
+    if (fileInput) fileInput.value = '';
+    if (previewBox) previewBox.classList.add('hidden');
+    if (previewList) previewList.innerHTML = '';
+    if (previewSummary) previewSummary.innerText = '';
+    if (confirmBtn) {
+      confirmBtn.disabled = true;
+      confirmBtn.classList.add('opacity-50', 'cursor-not-allowed');
+    }
+
+    document.getElementById('csvImportModal')?.classList.remove('hidden');
+  },
+
+  closeCsvImportModal() {
+    document.getElementById('csvImportModal')?.classList.add('hidden');
+    this.pendingCsvProducts = [];
+  },
+
+  handleCsvFileSelect(event) {
+    const file = event?.target?.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const content = e.target.result;
+      const result = CSVHelper.parseProductsFromCSV(content);
+      this.pendingCsvProducts = result.products;
+
+      const previewBox = document.getElementById('csvPreviewContainer');
+      const previewSummary = document.getElementById('csvPreviewSummary');
+      const previewList = document.getElementById('csvPreviewList');
+      const confirmBtn = document.getElementById('confirmCsvImportBtn');
+
+      if (previewBox) previewBox.classList.remove('hidden');
+
+      if (result.products.length === 0) {
+        if (previewSummary) {
+          previewSummary.innerHTML = `<span class="text-error font-bold">${result.errors[0] || 'कोई मान्य सामान नहीं मिला।'}</span>`;
+        }
+        if (previewList) previewList.innerHTML = '';
+        if (confirmBtn) {
+          confirmBtn.disabled = true;
+          confirmBtn.classList.add('opacity-50', 'cursor-not-allowed');
+        }
+        return;
+      }
+
+      if (previewSummary) {
+        previewSummary.innerHTML = `<span class="text-primary font-bold">✓ ${result.products.length} सामान लोड करने के लिए तैयार हैं!</span>` +
+          (result.errors.length > 0 ? `<span class="text-xs text-secondary block mt-0.5">(${result.errors.length} खाली लाइनें छोड़ी गईं)</span>` : '');
+      }
+
+      if (previewList) {
+        previewList.innerHTML = result.products.slice(0, 6).map((p, idx) => `
+          <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-surface-container-lowest border border-outline-variant/20 text-xs">
+            <div class="min-w-0">
+              <strong class="text-on-surface truncate block">${idx + 1}. ${p.name}</strong>
+              <span class="text-[10px] text-secondary">${p.category} • ${p.sub_quantity} ${p.sub_unit}/${p.unit}</span>
+            </div>
+            <div class="text-right flex-shrink-0 ml-2">
+              <span class="font-bold text-on-surface block">थोक: ₹${p.purchase_price}</span>
+              <span class="text-[10px] text-primary font-bold">फुटकर: ₹${p.retail_selling_price}/${p.sub_unit}</span>
+            </div>
+          </div>
+        `).join('') + (result.products.length > 6 ? `<div class="text-center text-[11px] text-secondary pt-1">+ ${result.products.length - 6} और सामान...</div>` : '');
+      }
+
+      if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      }
+    };
+    reader.readAsText(file, 'UTF-8');
+  },
+
+  async confirmCsvImport() {
+    if (!this.pendingCsvProducts || this.pendingCsvProducts.length === 0) {
+      App.showToast('कृपया पहले एक मान्य CSV फाइल चुनें', 'warning');
+      return;
+    }
+
+    try {
+      const stats = await API.bulkImportProducts(this.pendingCsvProducts);
+      this.closeCsvImportModal();
+      await App.refreshProducts();
+      await App.refreshCategories();
+      App.showToast(`✓ ${stats.addedCount} नए जुड़े, ${stats.updatedCount} अपडेट हुए!`, 'success');
+    } catch (err) {
+      App.showToast('CSV लोड करने में त्रुटि: ' + err.message, 'error');
+    }
+  },
+
+  exportAllToCSV() {
+    if (!Store.products || Store.products.length === 0) {
+      App.showToast('डाउनलोड करने के लिए कोई सामान नहीं है', 'warning');
+      return;
+    }
+    const today = new Date().toISOString().split('T')[0];
+    const filename = `dukan-saman-list-${today}.csv`;
+    const csvContent = CSVHelper.generateCSV(Store.products);
+    CSVHelper.downloadCSV(csvContent, filename);
+    App.showToast(`✓ ${Store.products.length} सामान की CSV फाइल डाउनलोड हो रही है!`);
   }
 };

@@ -256,7 +256,7 @@ const API = {
     return Array.from(catSet).sort();
   },
 
-  // 6. Bulk Import
+  // 6. Bulk Import (Raw Text)
   async bulkImport(rawText) {
     try {
       const res = await fetchWithTimeout('/api/products/bulk', {
@@ -271,6 +271,47 @@ const API = {
       }
     } catch (_) {}
     return { count: 0, items: [] };
+  },
+
+  // 6b. Bulk Import Structured Products (from CSV) - 100% Offline-First + Server Sync
+  async bulkImportProducts(productsList) {
+    if (!Array.isArray(productsList) || productsList.length === 0) {
+      return { addedCount: 0, updatedCount: 0, total: 0 };
+    }
+
+    // Try backend sync if desktop server is running
+    try {
+      await fetchWithTimeout('/api/products/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ products: productsList })
+      }, 2500);
+    } catch (_) {
+      // Offline / Mobile APK fallback
+    }
+
+    const existing = getStoredProducts();
+    let maxId = existing.reduce((max, p) => Math.max(max, Number(p.id) || 0), 0);
+    let addedCount = 0;
+    let updatedCount = 0;
+
+    productsList.forEach(item => {
+      const cleanName = (item.name || '').trim();
+      if (!cleanName) return;
+
+      const idx = existing.findIndex(p => p.name.toLowerCase() === cleanName.toLowerCase());
+      if (idx >= 0) {
+        existing[idx] = normalizeProduct({ ...existing[idx], ...item, id: existing[idx].id });
+        updatedCount++;
+      } else {
+        maxId++;
+        existing.push(normalizeProduct({ ...item, id: maxId }));
+        addedCount++;
+      }
+    });
+
+    saveStoredProducts(existing);
+    return { addedCount, updatedCount, total: addedCount + updatedCount };
   },
 
   // 7. Get All Purchase Trips

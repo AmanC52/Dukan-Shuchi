@@ -468,6 +468,26 @@ const PlannerModule = {
     PrintHelper.shareMobile(data);
   },
 
+  exportSelectedToCSV() {
+    const selectedProducts = [];
+    Store.products.forEach(p => {
+      const state = Store.plannerState[p.id];
+      if (state && state.checked) {
+        selectedProducts.push(p);
+      }
+    });
+
+    if (selectedProducts.length === 0) {
+      App.showToast('कृपया पहले मंडी लिस्ट में सामान टिक करें', 'warning');
+      return;
+    }
+
+    const today = document.getElementById('tripDate')?.value || new Date().toISOString().split('T')[0];
+    const csvContent = CSVHelper.generateCSV(selectedProducts);
+    CSVHelper.downloadCSV(csvContent, `mandi-list-${today}.csv`);
+    App.showToast(`✓ चुने गए ${selectedProducts.length} सामान की CSV डाउनलोड हो रही है!`);
+  },
+
   async saveTrip() {
     const tripDate = document.getElementById('tripDate').value;
     const title = document.getElementById('tripTitle').value.trim() || 'मंडी खरीदारी';
