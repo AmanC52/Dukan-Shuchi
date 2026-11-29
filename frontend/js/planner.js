@@ -12,16 +12,22 @@ const PlannerModule = {
     if (!container) return;
 
     let html = `
-      <button onclick="PlannerModule.setCategory('all')" class="cat-pill ${Store.selectedPlannerCategory === 'all' ? 'active' : ''}">
-        सभी (All)
+      <button onclick="PlannerModule.setCategory('all')" 
+              class="category-chip flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-sm ${Store.selectedPlannerCategory === 'all' ? 'bg-primary text-on-primary' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container'}">
+        <span class="material-symbols-outlined text-[17px]">apps</span>
+        <span>सभी</span>
+        <span class="px-1.5 py-0.2 rounded-full ${Store.selectedPlannerCategory === 'all' ? 'bg-white/20 text-on-primary' : 'bg-surface-container text-secondary'} text-[11px] font-bold">${Store.products.length}</span>
       </button>
     `;
 
     Store.categories.forEach(cat => {
       const isSel = Store.selectedPlannerCategory === cat;
+      const count = Store.products.filter(p => p.category === cat).length;
       html += `
-        <button onclick="PlannerModule.setCategory('${cat}')" class="cat-pill ${isSel ? 'active' : ''}">
-          ${cat}
+        <button onclick="PlannerModule.setCategory('${cat}')" 
+                class="category-chip flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all shadow-sm ${isSel ? 'bg-primary text-on-primary' : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container'}">
+          <span>${cat}</span>
+          <span class="px-1.5 py-0.2 rounded-full ${isSel ? 'bg-white/20 text-on-primary' : 'bg-surface-container text-secondary'} text-[11px] font-bold">${count}</span>
         </button>
       `;
     });
@@ -101,94 +107,89 @@ const PlannerModule = {
 
       // 1. Desktop Table Row
       rowsHtml += `
-        <tr class="${isChecked ? 'row-checked' : ''}">
-          <td style="text-align: center;">
+        <tr class="${isChecked ? 'row-checked bg-primary-fixed/10' : ''} hover:bg-surface-container/60 transition-colors">
+          <td style="text-align: center; padding: 12px 8px;">
             <input type="checkbox" 
               onchange="PlannerModule.toggleCheck(${p.id}, this.checked)" 
               ${isChecked ? 'checked' : ''} 
-              style="width: 18px; height: 18px; cursor: pointer; accent-color: #2563eb;">
+              style="width: 20px; height: 20px; cursor: pointer; accent-color: var(--primary);">
           </td>
-          <td>
-            <div style="font-weight: 700; color: #0f172a; font-size: 14px;">
+          <td style="padding: 12px 10px;">
+            <div style="font-weight: 700; color: var(--on-surface); font-size: 14px;">
               ${p.name}
-              <span class="badge badge-blue" style="margin-left: 6px;">${p.unit || 'पेटी'}</span>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container text-[11px] font-bold" style="margin-left: 6px;">${p.unit || 'पेटी'}</span>
             </div>
-            <div style="font-size: 11px; color: #64748b; margin-top: 2px;">
+            <div style="font-size: 11px; color: var(--secondary); margin-top: 2px;">
               1 पैक = <strong>${subQty} ${subUnit}</strong>
-              ${p.retail_selling_price ? ` | फुटकर बिक्री: <strong style="color: #059669;">₹${p.retail_selling_price.toFixed(2)} /${subUnit}</strong>` : ''}
+              ${p.retail_selling_price ? ` | फुटकर भाव: <strong style="color: var(--primary);">₹${p.retail_selling_price.toFixed(2)} /${subUnit}</strong>` : ''}
             </div>
           </td>
-          <td>
-            <span class="badge badge-slate">${p.category || 'सामान्य'}</span>
+          <td style="padding: 12px 10px;">
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-container text-secondary text-xs font-semibold">${p.category || 'सामान्य'}</span>
           </td>
-          <td style="text-align: right;">
-            <div style="font-weight: 700; color: #2563eb;">₹${p.purchase_price.toFixed(2)}</div>
-            <div style="font-size: 10px; color: #94a3b8;">₹${unitBuy} /${subUnit}</div>
+          <td style="text-align: right; padding: 12px 10px;">
+            <div style="font-weight: 700; color: var(--on-surface);">₹${p.purchase_price.toFixed(2)}</div>
+            <div style="font-size: 11px; color: var(--secondary);">₹${unitBuy} /${subUnit}</div>
           </td>
-          <td style="text-align: right;">
-            <div style="font-weight: 700; color: #0f172a;">₹${p.selling_price.toFixed(2)}</div>
-            <div style="font-size: 10px; color: #059669; font-weight: 600;">₹${(p.retail_selling_price || 0).toFixed(2)} /${subUnit}</div>
+          <td style="text-align: right; padding: 12px 10px;">
+            <div style="font-weight: 700; color: var(--on-surface);">₹${p.selling_price.toFixed(2)}</div>
+            <div style="font-size: 11px; color: var(--primary); font-weight: 600;">₹${(p.retail_selling_price || 0).toFixed(2)} /${subUnit}</div>
           </td>
-          <td style="text-align: center;">
-            <div class="qty-stepper">
-              <button class="stepper-btn" onclick="PlannerModule.adjustQty(${p.id}, -1)">−</button>
-              <input type="number" min="0.1" step="any" value="${qty}" onchange="PlannerModule.setQty(${p.id}, this.value)" class="stepper-input">
-              <button class="stepper-btn" onclick="PlannerModule.adjustQty(${p.id}, 1)">+</button>
+          <td style="text-align: center; padding: 12px 10px;">
+            <div class="inline-flex items-center gap-1.5 bg-surface-container-low rounded-xl p-1 border border-outline-variant/40">
+              <button class="w-8 h-8 rounded-lg bg-surface-container-lowest text-on-surface font-bold flex items-center justify-center hover:bg-surface-container active:scale-95 shadow-sm" onclick="PlannerModule.adjustQty(${p.id}, -1)">−</button>
+              <input type="number" min="0.1" step="any" value="${qty}" onchange="PlannerModule.setQty(${p.id}, this.value)" class="w-14 text-center font-bold bg-transparent text-on-surface text-sm outline-none">
+              <button class="w-8 h-8 rounded-lg bg-surface-container-lowest text-on-surface font-bold flex items-center justify-center hover:bg-surface-container active:scale-95 shadow-sm" onclick="PlannerModule.adjustQty(${p.id}, 1)">+</button>
             </div>
           </td>
-          <td style="text-align: right; font-weight: 800; font-size: 14px; color: ${isChecked ? '#1d4ed8' : '#64748b'};">
+          <td style="text-align: right; font-weight: 800; font-size: 14px; color: var(--on-surface); padding: 12px 10px;">
             ₹${subtotalP}
           </td>
-          <td style="text-align: right;">
-            <span style="font-weight: 800; color: #059669;">+₹${profit}</span>
-            <span class="badge badge-green" style="font-size: 10px; margin-left: 4px;">${margin}%</span>
+          <td style="text-align: right; padding: 12px 10px;">
+            <span style="font-weight: 800; color: var(--primary);">+₹${profit}</span>
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold" style="margin-left: 4px;">${margin}%</span>
           </td>
         </tr>
       `;
 
-      // 2. Dedicated Mobile Card View
+      // 2. Dedicated Vernacular Mobile Item Card (From Design _4 & _8)
       cardsHtml += `
-        <div class="mobile-item-card ${isChecked ? 'is-selected' : ''}">
-          <div class="mobile-card-top">
-            <label class="mobile-card-title-group">
-              <input type="checkbox" onchange="PlannerModule.toggleCheck(${p.id}, this.checked)" ${isChecked ? 'checked' : ''} class="mobile-check-box">
-              <div>
-                <span class="mobile-prod-name">${p.name}</span>
-                <span class="badge badge-blue" style="margin-left: 4px;">${p.unit || 'पेटी'}</span>
+        <div class="item-card bg-surface-container-lowest rounded-xl p-3.5 shadow-sm transition-all duration-200 border border-outline-variant/30 ${isChecked ? 'ring-1 ring-primary/40' : 'opacity-85'}" data-category="${p.category || 'all'}">
+          <div class="flex items-start gap-3">
+            <button class="check-toggle mt-1 w-8 h-8 rounded-xl flex items-center justify-center ${isChecked ? 'bg-primary text-on-primary shadow-sm' : 'bg-surface-container text-transparent'} flex-shrink-0 active:scale-90 transition-transform cursor-pointer" onclick="PlannerModule.toggleCheck(${p.id}, ${!isChecked})" type="button">
+              <span class="material-symbols-outlined text-[20px] font-bold">check</span>
+            </button>
+            
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-1">
+                <h2 class="font-headline-sm text-headline-sm text-on-surface font-bold truncate">${p.name}</h2>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-[11px] font-bold flex-shrink-0">${p.unit || 'थोक पेटी'}</span>
               </div>
-            </label>
-            <span class="badge badge-slate">${p.category || 'सामान्य'}</span>
-          </div>
+              <p class="font-body-sm text-body-sm text-secondary mt-0.5">
+                ${qty} ${p.unit || 'पेटी'} (कुल ${qty * subQty} ${subUnit}) • भाव ₹${unitBuy}/${subUnit}
+              </p>
 
-          <div class="mobile-pack-info">
-            <span>📦 1 पैक = <strong>${subQty} ${subUnit}</strong></span>
-            ${p.retail_selling_price ? `<span style="color: #059669; font-weight: 700;">फुटकर: ₹${p.retail_selling_price.toFixed(2)}/${subUnit}</span>` : ''}
-          </div>
+              <!-- Wholesale cost vs projected profit highlight box -->
+              <div class="flex items-center justify-between mt-3 pt-2 bg-surface-container-low rounded-xl px-3 py-2 border border-outline-variant/20">
+                <div>
+                  <span class="font-label-sm text-[11px] text-secondary block">थोक खरीद मूल्य</span>
+                  <span class="font-headline-sm text-headline-sm text-on-surface font-extrabold">₹${subtotalP}</span>
+                </div>
+                <div class="text-right">
+                  <span class="font-label-sm text-[11px] text-primary font-semibold block">अनुमानित लाभ</span>
+                  <span class="font-label-lg text-label-lg text-primary font-bold">+₹${profit} <span class="font-label-sm text-[11px]">(${margin}%)</span></span>
+                </div>
+              </div>
 
-          <div class="mobile-rates-grid">
-            <div class="rate-cell">
-              <span class="rate-lbl">थोक खरीद</span>
-              <span class="rate-val buy">₹${p.purchase_price.toFixed(2)}</span>
-            </div>
-            <div class="rate-cell">
-              <span class="rate-lbl">संभावित बिक्री</span>
-              <span class="rate-val sell">₹${p.selling_price.toFixed(2)}</span>
-            </div>
-            <div class="rate-cell">
-              <span class="rate-lbl">मुनाफा</span>
-              <span class="rate-val profit">+₹${profit} (${margin}%)</span>
-            </div>
-          </div>
-
-          <div class="mobile-card-bottom">
-            <div class="qty-stepper">
-              <button class="stepper-btn" onclick="PlannerModule.adjustQty(${p.id}, -1)">−</button>
-              <input type="number" min="0.1" step="any" value="${qty}" onchange="PlannerModule.setQty(${p.id}, this.value)" class="stepper-input">
-              <button class="stepper-btn" onclick="PlannerModule.adjustQty(${p.id}, 1)">+</button>
-            </div>
-            <div class="mobile-subtotal">
-              <div class="mobile-subtotal-lbl">कुल खरीद</div>
-              <div class="mobile-subtotal-val">₹${subtotalP}</div>
+              <!-- Quantity Stepper Controls -->
+              <div class="flex items-center justify-between mt-2.5">
+                <span class="font-label-sm text-xs text-on-surface-variant font-medium">${p.unit || 'पेटी'} संख्या:</span>
+                <div class="flex items-center gap-2 bg-surface-container-low rounded-xl p-1 border border-outline-variant/30">
+                  <button class="stepper-minus w-8 h-8 rounded-lg bg-surface-container-lowest text-on-surface flex items-center justify-center font-bold shadow-sm active:bg-surface-container" onclick="PlannerModule.adjustQty(${p.id}, -1)" type="button">−</button>
+                  <span class="item-qty font-label-lg text-label-lg text-on-surface font-bold px-2">${qty}</span>
+                  <button class="stepper-plus w-8 h-8 rounded-lg bg-surface-container-lowest text-on-surface flex items-center justify-center font-bold shadow-sm active:bg-surface-container" onclick="PlannerModule.adjustQty(${p.id}, 1)" type="button">+</button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -250,14 +251,33 @@ const PlannerModule = {
     });
 
     const totalProfit = totalSelling - totalPurchase;
+    const margin = totalSelling > 0 ? ((totalProfit / totalSelling) * 100).toFixed(1) : '0';
+    const totalItems = Store.products.length;
+    const pct = totalItems > 0 ? Math.round((selectedCount / totalItems) * 100) : 0;
 
+    // Bottom Sticky Bar Elements
     const countEl = document.getElementById('barSelectedCount');
     const costEl = document.getElementById('barPurchaseCost');
     const profitEl = document.getElementById('barProfit');
 
     if (countEl) countEl.innerText = `${selectedCount} सामान`;
-    if (costEl) costEl.innerText = `₹${totalPurchase.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    if (profitEl) profitEl.innerText = `₹${totalProfit.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    if (costEl) costEl.innerText = `₹${Math.round(totalPurchase).toLocaleString('en-IN')}`;
+    if (profitEl) profitEl.innerText = `+₹${Math.round(totalProfit).toLocaleString('en-IN')}`;
+
+    // Top Summary Card Elements (from Design _4 & _8)
+    const topCostEl = document.getElementById('totalCostDisplay');
+    const topProfitEl = document.getElementById('totalProfitDisplayTop');
+    const topMarginEl = document.getElementById('totalMarginBadge');
+    const progText = document.getElementById('progressText');
+    const progPct = document.getElementById('progressPercent');
+    const progBar = document.getElementById('progressBar');
+
+    if (topCostEl) topCostEl.innerText = `₹${Math.round(totalPurchase).toLocaleString('en-IN')}`;
+    if (topProfitEl) topProfitEl.innerText = `+₹${Math.round(totalProfit).toLocaleString('en-IN')}`;
+    if (topMarginEl) topMarginEl.innerText = `+${margin}% मार्जिन`;
+    if (progText) progText.innerText = `${selectedCount}/${totalItems} सामान टिक किए गए`;
+    if (progPct) progPct.innerText = `${pct}% तैयार`;
+    if (progBar) progBar.style.width = `${pct}%`;
 
     const saveBtn = document.getElementById('saveTripBtn');
     if (saveBtn) {
@@ -296,26 +316,26 @@ const PlannerModule = {
         totalSelling += subtotalS;
 
         html += `
-          <tr style="border-bottom: 1px solid #e2e8f0;">
-            <td style="padding: 10px 8px; text-align: left;">
-              <strong style="color: #0f172a; font-size: 13px;">${p.name}</strong>
-              <div style="font-size: 11px; color: #64748b; margin-top: 2px;">
+          <tr class="border-b border-outline-variant/30">
+            <td class="py-2.5 px-2 text-left">
+              <strong class="text-on-surface font-bold text-xs">${p.name}</strong>
+              <div class="text-[11px] text-secondary mt-0.5">
                 ${p.unit || 'पेटी'} (${p.sub_quantity || 1} ${p.sub_unit || 'पीस'})
               </div>
             </td>
-            <td style="padding: 10px 8px; text-align: center; font-weight: 800; color: #0f172a;">
+            <td class="py-2.5 px-2 text-center font-bold text-on-surface text-xs">
               ${qty}
             </td>
-            <td style="padding: 10px 8px; text-align: right; color: #64748b;">
+            <td class="py-2.5 px-2 text-right text-secondary text-xs">
               ₹${p.purchase_price.toFixed(2)}
             </td>
-            <td style="padding: 10px 8px; text-align: right; font-weight: 800; color: #2563eb;">
+            <td class="py-2.5 px-2 text-right font-extrabold text-on-surface text-xs">
               ₹${subtotalP.toFixed(2)}
             </td>
-            <td style="padding: 10px 8px; text-align: right; color: #334155;">
+            <td class="py-2.5 px-2 text-right text-secondary text-xs">
               ₹${subtotalS.toFixed(2)}
             </td>
-            <td style="padding: 10px 8px; text-align: right; font-weight: 800; color: #059669;">
+            <td class="py-2.5 px-2 text-right font-extrabold text-primary text-xs">
               +₹${profit.toFixed(2)}
             </td>
           </tr>
@@ -326,11 +346,11 @@ const PlannerModule = {
     if (itemsCount === 0) {
       html = `
         <tr>
-          <td colspan="6" style="padding: 30px 12px; text-align: center; color: #64748b;">
-            <div style="font-size: 32px; margin-bottom: 8px;">📋</div>
-            <strong style="font-size: 15px; color: #0f172a; display: block; margin-bottom: 4px;">कोई सामान चुना नहीं गया है</strong>
-            <span style="font-size: 12px; color: #94a3b8;">
-              कृपया पहले चेकलिस्ट में सामान के आगे दिए टिक (Checkbox) पर क्लिक करके सामान चुनें।
+          <td colspan="6" class="py-8 px-3 text-center text-secondary">
+            <div class="text-3xl mb-2">📋</div>
+            <strong class="text-on-surface font-bold text-sm block mb-1">कोई सामान चुना नहीं गया है</strong>
+            <span class="text-xs text-secondary">
+              कृपया पहले चेकलिस्ट में सामान के आगे दिए टिक पर क्लिक करके सामान चुनें।
             </span>
           </td>
         </tr>
@@ -492,4 +512,3 @@ const PlannerModule = {
 if (typeof window !== 'undefined') {
   window.PlannerModule = PlannerModule;
 }
-

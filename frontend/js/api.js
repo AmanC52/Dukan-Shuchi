@@ -149,6 +149,10 @@ const API = {
   },
 
   // 2. Add New Product
+  createProduct(productData) {
+    return this.addProduct(productData);
+  },
+
   async addProduct(productData) {
     let serverProduct = null;
     try {

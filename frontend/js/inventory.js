@@ -1,6 +1,8 @@
 // Tab 2: Inventory / Product CRUD & Mobile Cards Logic
 
 const InventoryModule = {
+  currentSort: 'margin',
+
   renderDropdown() {
     const invSelect = document.getElementById('inventoryCategoryFilter');
     if (!invSelect) return;
@@ -16,6 +18,30 @@ const InventoryModule = {
     }
   },
 
+  setSort(sortType, label) {
+    this.currentSort = sortType;
+    const labelEl = document.getElementById('currentSortLabel');
+    if (labelEl && label) labelEl.innerText = label;
+    const menu = document.getElementById('sortMenu');
+    if (menu) menu.classList.add('hidden');
+    this.renderTable();
+  },
+
+  toggleSortMenu() {
+    const menu = document.getElementById('sortMenu');
+    if (menu) menu.classList.toggle('hidden');
+  },
+
+  addToMandiList(productId) {
+    Store.initPlannerItem(productId);
+    Store.plannerState[productId].checked = true;
+    Store.plannerState[productId].qty = Math.max(1, Store.plannerState[productId].qty || 1);
+    PlannerModule.renderTable();
+    PlannerModule.updateSummary();
+    const prod = Store.products.find(p => p.id === productId);
+    App.showToast(`"${prod ? prod.name : 'सामान'}" मंडी लिस्ट में जोड़ दिया गया!`);
+  },
+
   renderTable() {
     const tbody = document.getElementById('inventoryTableBody');
     const cardsContainer = document.getElementById('inventoryMobileCards');
@@ -23,7 +49,7 @@ const InventoryModule = {
     const searchTxt = (document.getElementById('inventorySearch')?.value || '').toLowerCase().trim();
     const catFilter = document.getElementById('inventoryCategoryFilter')?.value || 'all';
 
-    const filtered = Store.products.filter(p => {
+    let filtered = Store.products.filter(p => {
       const matchesSearch = !searchTxt ||
         p.name.toLowerCase().includes(searchTxt) ||
         (p.category && p.category.toLowerCase().includes(searchTxt)) ||
@@ -32,6 +58,15 @@ const InventoryModule = {
       const matchesCat = catFilter === 'all' || p.category === catFilter;
       return matchesSearch && matchesCat;
     });
+
+    // Apply sorting
+    if (this.currentSort === 'margin') {
+      filtered.sort((a, b) => (b.margin_percent || 0) - (a.margin_percent || 0));
+    } else if (this.currentSort === 'name') {
+      filtered.sort((a, b) => a.name.localeCompare(b.name, 'hi'));
+    } else if (this.currentSort === 'retail') {
+      filtered.sort((a, b) => (b.retail_selling_price || 0) - (a.retail_selling_price || 0));
+    }
 
     let tableHtml = '';
     let cardsHtml = '';
@@ -47,93 +82,112 @@ const InventoryModule = {
 
       // 1. Desktop Table Row
       tableHtml += `
-        <tr>
-          <td style="color: #94a3b8; font-family: monospace;">#${p.id}</td>
+        <tr class="hover:bg-surface-container/60 transition-colors">
+          <td style="color: var(--secondary); font-family: monospace; font-size: 11px;">#${p.id}</td>
           <td>
-            <strong style="color: #0f172a; font-size: 14px;">${p.name}</strong>
-            ${p.notes ? `<div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">${p.notes}</div>` : ''}
+            <strong style="color: var(--on-surface); font-size: 14px;">${p.name}</strong>
+            ${p.notes ? `<div style="font-size: 11px; color: var(--secondary); margin-top: 2px;">${p.notes}</div>` : ''}
           </td>
           <td>
-            <span class="badge badge-slate">${p.category || 'सामान्य'}</span>
+            <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-container text-secondary text-xs font-semibold">${p.category || 'सामान्य'}</span>
           </td>
           <td>
-            <strong style="color: #334155;">${p.unit || 'पेटी'}</strong>
-            <div style="font-size: 11px; color: #2563eb; font-weight: 700; margin-top: 2px;">
+            <strong style="color: var(--on-surface);">${p.unit || 'पेटी'}</strong>
+            <div style="font-size: 11px; color: var(--primary); font-weight: 700; margin-top: 2px;">
               1 पैक = ${subQty} ${subUnit}
             </div>
           </td>
           <td style="text-align: right;">
-            <div style="font-weight: 800; color: #2563eb;">₹${p.purchase_price.toFixed(2)}</div>
-            <div style="font-size: 10px; color: #94a3b8;">₹${unitBuy} /${subUnit}</div>
+            <div style="font-weight: 800; color: var(--on-surface);">₹${p.purchase_price.toFixed(2)}</div>
+            <div style="font-size: 10px; color: var(--secondary);">₹${unitBuy} /${subUnit}</div>
           </td>
           <td style="text-align: right;">
-            <div style="font-weight: 800; color: #0f172a;">₹${retailSell} <span style="font-size: 10px; color: #94a3b8; font-weight: normal;">/${subUnit}</span></div>
-            <div style="font-size: 10px; color: #64748b;">कुल ₹${p.selling_price.toFixed(2)}</div>
+            <div style="font-weight: 800; color: var(--on-surface);">₹${retailSell} <span style="font-size: 10px; color: var(--secondary); font-weight: normal;">/${subUnit}</span></div>
+            <div style="font-size: 10px; color: var(--secondary);">कुल ₹${p.selling_price.toFixed(2)}</div>
           </td>
           <td style="text-align: right;">
-            <span style="font-weight: 800; color: #059669;">+₹${unitProfit}</span>
-            <div style="font-size: 10px; color: #94a3b8;">प्रति ${subUnit}</div>
+            <span style="font-weight: 800; color: var(--primary);">+₹${unitProfit}</span>
+            <div style="font-size: 10px; color: var(--secondary);">प्रति ${subUnit}</div>
           </td>
           <td style="text-align: right;">
-            <div style="font-weight: 800; color: #059669;">+₹${totalProfit}</div>
-            <span class="badge badge-green" style="font-size: 10px; margin-top: 2px;">${margin}% मार्जिन</span>
+            <div style="font-weight: 800; color: var(--primary);">+₹${totalProfit}</div>
+            <span class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed text-[10px] font-bold" style="margin-top: 2px;">+${margin}% मार्जिन</span>
           </td>
           <td style="text-align: center;">
             <div style="display: flex; gap: 6px; justify-content: center;">
-              <button onclick="InventoryModule.openEditModal(${p.id})" class="btn btn-outline btn-sm" title="एडिट करें">
-                ✏️
+              <button onclick="InventoryModule.openEditModal(${p.id})" class="p-1.5 rounded-lg bg-surface-container hover:bg-surface-container-high text-on-surface text-xs font-bold transition-all" title="एडिट करें">
+                <span class="material-symbols-outlined text-[16px]">edit</span>
               </button>
-              <button onclick="InventoryModule.deleteProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="btn btn-sm" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;" title="डिलीट करें">
-                🗑️
+              <button onclick="InventoryModule.addToMandiList(${p.id})" class="p-1.5 rounded-lg bg-primary-fixed text-on-primary-fixed text-xs font-bold transition-all" title="मंडी लिस्ट में जोड़ें">
+                <span class="material-symbols-outlined text-[16px]">add_shopping_cart</span>
+              </button>
+              <button onclick="InventoryModule.deleteProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg bg-error-container text-on-error-container text-xs font-bold transition-all" title="डिलीट करें">
+                <span class="material-symbols-outlined text-[16px]">delete</span>
               </button>
             </div>
           </td>
         </tr>
       `;
 
-      // 2. Dedicated Mobile Card
+      // 2. Dedicated Vernacular Mobile Product Card (From Design _1 & _7)
       cardsHtml += `
-        <div class="mobile-item-card">
-          <div class="mobile-card-top">
-            <div style="flex: 1;">
-              <span class="mobile-prod-name">${p.name}</span>
-              ${p.notes ? `<div style="font-size: 11px; color: #94a3b8; margin-top: 2px;">${p.notes}</div>` : ''}
+        <article class="product-card flex flex-col bg-surface-container-lowest rounded-xl shadow-sm p-3.5 gap-space-sm transition-all border border-outline-variant/30" data-category="${p.category || 'all'}">
+          <!-- Top Row: Name, Unit Badge, Margin Badge -->
+          <div class="flex items-start gap-3">
+            <div class="w-12 h-12 rounded-xl bg-primary-fixed/30 text-primary flex items-center justify-center flex-shrink-0 font-bold">
+              <span class="material-symbols-outlined text-[24px]">storefront</span>
             </div>
-            <span class="badge badge-slate">${p.category || 'सामान्य'}</span>
-          </div>
-
-          <div class="mobile-pack-info">
-            <span>📦 थोक पैकिंग: <strong>${p.unit || 'पेटी'}</strong> (${subQty} ${subUnit})</span>
-            <span class="badge badge-green">${margin}% मार्जिन</span>
-          </div>
-
-          <div class="mobile-rates-grid">
-            <div class="rate-cell">
-              <span class="rate-lbl">थोक खरीद</span>
-              <span class="rate-val buy">₹${p.purchase_price.toFixed(2)}</span>
-              <span style="font-size: 9px; color: #94a3b8;">₹${unitBuy}/${subUnit}</span>
-            </div>
-            <div class="rate-cell">
-              <span class="rate-lbl">फुटकर बिक्री</span>
-              <span class="rate-val sell">₹${retailSell}</span>
-              <span style="font-size: 9px; color: #94a3b8;">/${subUnit}</span>
-            </div>
-            <div class="rate-cell">
-              <span class="rate-lbl">पेटी मुनाफा</span>
-              <span class="rate-val profit">+₹${totalProfit}</span>
-              <span style="font-size: 9px; color: #059669;">+₹${unitProfit}/${subUnit}</span>
+            <div class="flex flex-col flex-1 min-w-0">
+              <div class="flex items-start justify-between gap-1">
+                <h3 class="font-headline-sm text-headline-sm text-on-surface font-bold truncate">${p.name}</h3>
+                <span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-[11px] font-bold whitespace-nowrap">
+                  +${margin}% मार्जिन
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-surface-container text-secondary text-[11px] font-semibold">${p.category || 'सामान्य'}</span>
+                <span class="text-secondary text-xs">•</span>
+                <span class="font-body-sm text-xs text-on-surface-variant font-medium">1 ${p.unit || 'पेटी'} = ${subQty} ${subUnit}</span>
+              </div>
             </div>
           </div>
 
-          <div class="mobile-card-bottom" style="justify-content: flex-end; gap: 8px;">
-            <button onclick="InventoryModule.openEditModal(${p.id})" class="btn btn-outline btn-sm">
-              ✏️ एडिट करें
+          <!-- Pricing & Profit Matrix Grid -->
+          <div class="grid grid-cols-2 gap-2 bg-surface-container-low rounded-xl p-2.5 border border-outline-variant/20 mt-1">
+            <!-- Wholesale side -->
+            <div class="flex flex-col bg-surface-container-lowest rounded-lg p-2 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center px-1.5 py-0.2 rounded bg-surface-container text-secondary font-label-sm text-[10px] font-bold">थोक पेटी</span>
+                <span class="font-body-sm text-[11px] text-secondary font-medium">₹${unitBuy}/${subUnit}</span>
+              </div>
+              <span class="font-headline-sm text-headline-sm text-on-surface font-extrabold mt-1">₹${p.purchase_price.toFixed(2)}</span>
+            </div>
+
+            <!-- Retail side -->
+            <div class="flex flex-col bg-surface-container-lowest rounded-lg p-2 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="inline-flex items-center px-1.5 py-0.2 rounded bg-primary-fixed/60 text-primary font-label-sm text-[10px] font-bold">फुटकर रेट</span>
+                <span class="font-body-sm text-[11px] text-primary font-bold">+₹${totalProfit}/पेटी</span>
+              </div>
+              <span class="font-headline-sm text-headline-sm text-primary font-extrabold mt-1">₹${retailSell}<span class="font-body-sm text-[11px] font-normal text-secondary">/${subUnit}</span></span>
+            </div>
+          </div>
+
+          <!-- Quick Action Buttons -->
+          <div class="flex items-center gap-2 pt-1">
+            <button class="flex-1 h-10 flex items-center justify-center gap-1.5 rounded-xl bg-surface-container hover:bg-surface-container-high text-on-surface font-label-md text-xs font-bold active:scale-95 transition-transform" onclick="InventoryModule.openEditModal(${p.id})" type="button">
+              <span class="material-symbols-outlined text-[17px]">edit</span>
+              <span>एडिट रेट</span>
             </button>
-            <button onclick="InventoryModule.deleteProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}')" class="btn btn-sm" style="background: #fef2f2; color: #dc2626; border: 1px solid #fecaca;">
-              🗑️ हटाएं
+            <button class="flex-1 h-10 flex items-center justify-center gap-1.5 rounded-xl bg-primary text-on-primary font-label-md text-xs font-bold active:scale-95 transition-transform shadow-xs" onclick="InventoryModule.addToMandiList(${p.id})" type="button">
+              <span class="material-symbols-outlined text-[17px]">add_shopping_cart</span>
+              <span>मंडी लिस्ट में</span>
+            </button>
+            <button class="w-10 h-10 flex items-center justify-center rounded-xl bg-error-container text-on-error-container active:scale-95 transition-transform" onclick="InventoryModule.deleteProduct(${p.id}, '${p.name.replace(/'/g, "\\'")}')" title="हटाएं" type="button">
+              <span class="material-symbols-outlined text-[18px]">delete</span>
             </button>
           </div>
-        </div>
+        </article>
       `;
     });
 
@@ -144,27 +198,27 @@ const InventoryModule = {
   openAddModal() {
     document.getElementById('productForm').reset();
     document.getElementById('editProductId').value = '';
-    document.getElementById('prodSubQuantity').value = '1';
-    document.getElementById('prodSubUnit').value = 'पीस';
-    document.getElementById('productModalTitle').innerText = 'नया सामान जोड़ें';
+    document.getElementById('productModalTitle').innerText = '+ नया सामान जोड़ें';
+
     this.calculateModalProfit();
     document.getElementById('productModal').classList.remove('hidden');
   },
 
-  openEditModal(productId) {
-    const p = Store.products.find(item => Number(item.id) === Number(productId));
-    if (!p) return;
+  openEditModal(id) {
+    const prod = Store.products.find(p => p.id === id);
+    if (!prod) return;
 
-    document.getElementById('editProductId').value = p.id;
-    document.getElementById('prodName').value = p.name;
-    document.getElementById('prodCategory').value = p.category || '';
-    document.getElementById('prodUnit').value = p.unit || 'पेटी';
-    document.getElementById('prodSubQuantity').value = p.sub_quantity || 1;
-    document.getElementById('prodSubUnit').value = p.sub_unit || 'पीस';
-    document.getElementById('prodPurchasePrice').value = p.purchase_price;
-    document.getElementById('prodRetailSellingPrice').value = p.retail_selling_price || 0;
-    document.getElementById('prodNotes').value = p.notes || '';
-    document.getElementById('productModalTitle').innerText = 'सामान विवरण एडिट करें';
+    document.getElementById('editProductId').value = prod.id;
+    document.getElementById('productModalTitle').innerText = '✏️ सामान एडिट करें: ' + prod.name;
+
+    document.getElementById('prodName').value = prod.name;
+    document.getElementById('prodCategory').value = prod.category || '';
+    document.getElementById('prodUnit').value = prod.unit || 'पेटी';
+    document.getElementById('prodSubQuantity').value = prod.sub_quantity || 1;
+    document.getElementById('prodSubUnit').value = prod.sub_unit || 'पीस';
+    document.getElementById('prodPurchasePrice').value = prod.purchase_price;
+    document.getElementById('prodRetailSellingPrice').value = prod.retail_selling_price || (prod.selling_price / (prod.sub_quantity || 1));
+    document.getElementById('prodNotes').value = prod.notes || '';
 
     this.calculateModalProfit();
     document.getElementById('productModal').classList.remove('hidden');
@@ -175,58 +229,74 @@ const InventoryModule = {
   },
 
   calculateModalProfit() {
-    const subQty = parseFloat(document.getElementById('prodSubQuantity')?.value) || 1;
+    const subQty = Math.max(1, parseFloat(document.getElementById('prodSubQuantity')?.value) || 1);
     const subUnit = document.getElementById('prodSubUnit')?.value || 'पीस';
-    const pRate = parseFloat(document.getElementById('prodPurchasePrice')?.value) || 0;
-    const rRate = parseFloat(document.getElementById('prodRetailSellingPrice')?.value) || 0;
+    const pPrice = parseFloat(document.getElementById('prodPurchasePrice')?.value) || 0;
+    const retailPrice = parseFloat(document.getElementById('prodRetailSellingPrice')?.value) || 0;
 
-    const unitBuy = subQty > 0 ? (pRate / subQty) : pRate;
-    const unitProfit = rRate - unitBuy;
-    const totalSelling = subQty * rRate;
-    const totalProfit = totalSelling - pRate;
+    const unitBuy = pPrice / subQty;
+    const unitProfit = retailPrice - unitBuy;
+    const totalSelling = retailPrice * subQty;
+    const totalProfit = totalSelling - pPrice;
     const margin = totalSelling > 0 ? ((totalProfit / totalSelling) * 100).toFixed(1) : 0;
 
-    const unitBuyEl = document.getElementById('modalUnitPurchasePreview');
-    const unitProfitEl = document.getElementById('modalUnitProfitPreview');
-    const totalSellingEl = document.getElementById('modalTotalSellingPreview');
-    const totalProfitEl = document.getElementById('modalTotalProfitPreview');
+    const uBuyEl = document.getElementById('modalUnitPurchasePreview');
+    const uProfitEl = document.getElementById('modalUnitProfitPreview');
+    const tSellEl = document.getElementById('modalTotalSellingPreview');
+    const tProfitEl = document.getElementById('modalTotalProfitPreview');
     const marginEl = document.getElementById('modalMarginPreview');
 
-    if (unitBuyEl) unitBuyEl.innerText = `₹${unitBuy.toFixed(2)} /${subUnit}`;
-    if (unitProfitEl) unitProfitEl.innerText = `${unitProfit >= 0 ? '+' : ''}₹${unitProfit.toFixed(2)} /${subUnit}`;
-    if (totalSellingEl) totalSellingEl.innerText = `बिक्री: ₹${totalSelling.toFixed(2)}`;
-    if (totalProfitEl) totalProfitEl.innerText = `(${totalProfit >= 0 ? '+' : ''}₹${totalProfit.toFixed(2)})`;
-    if (marginEl) marginEl.innerText = `${margin}% मार्जिन`;
+    if (uBuyEl) uBuyEl.innerText = `₹${unitBuy.toFixed(2)} /${subUnit}`;
+    if (uProfitEl) {
+      uProfitEl.innerText = `${unitProfit >= 0 ? '+' : ''}₹${unitProfit.toFixed(2)} /${subUnit}`;
+      uProfitEl.style.color = unitProfit >= 0 ? 'var(--primary)' : 'var(--error)';
+    }
+    if (tSellEl) tSellEl.innerText = `₹${totalSelling.toFixed(2)}`;
+    if (tProfitEl) {
+      tProfitEl.innerText = `${totalProfit >= 0 ? '+' : ''}₹${totalProfit.toFixed(2)}`;
+      tProfitEl.style.color = totalProfit >= 0 ? 'var(--primary)' : 'var(--error)';
+    }
+    if (marginEl) {
+      marginEl.innerText = `${margin}%`;
+      marginEl.style.color = totalProfit >= 0 ? 'var(--primary)' : 'var(--error)';
+    }
   },
 
   async handleSubmit(e) {
     e.preventDefault();
+
     const id = document.getElementById('editProductId').value;
+    const name = document.getElementById('prodName').value.trim();
+    const category = document.getElementById('prodCategory').value.trim() || 'सामान्य';
+    const unit = document.getElementById('prodUnit').value.trim() || 'पेटी';
     const subQty = parseFloat(document.getElementById('prodSubQuantity').value) || 1;
-    const rPrice = parseFloat(document.getElementById('prodRetailSellingPrice').value) || 0;
-    const pPrice = parseFloat(document.getElementById('prodPurchasePrice').value) || 0;
-    const sPrice = roundVal(subQty * rPrice);
+    const subUnit = document.getElementById('prodSubUnit').value.trim() || 'पीस';
+    const purchasePrice = parseFloat(document.getElementById('prodPurchasePrice').value) || 0;
+    const retailSellingPrice = parseFloat(document.getElementById('prodRetailSellingPrice').value) || 0;
+    const sellingPrice = retailSellingPrice * subQty;
+    const notes = document.getElementById('prodNotes').value.trim();
 
     const payload = {
-      name: document.getElementById('prodName').value.trim(),
-      category: document.getElementById('prodCategory').value.trim() || 'किराना',
-      unit: document.getElementById('prodUnit').value.trim() || 'पेटी',
+      name,
+      category,
+      unit,
       sub_quantity: subQty,
-      sub_unit: document.getElementById('prodSubUnit').value,
-      purchase_price: pPrice,
-      retail_selling_price: rPrice,
-      selling_price: sPrice,
-      notes: document.getElementById('prodNotes').value.trim()
+      sub_unit: subUnit,
+      purchase_price: purchasePrice,
+      retail_selling_price: retailSellingPrice,
+      selling_price: sellingPrice,
+      notes
     };
 
     try {
       if (id) {
         await API.updateProduct(id, payload);
-        App.showToast('सामान अपडेट हो गया!', 'success');
+        App.showToast('सामान अपडेट हो गया! ✓', 'success');
       } else {
-        await API.addProduct(payload);
-        App.showToast('नया सामान सफलतापूर्वक जुड़ गया!', 'success');
+        await API.createProduct(payload);
+        App.showToast('नया सामान सफलतापूर्वक जुड़ गया! ✓', 'success');
       }
+
       this.closeModal();
       await App.refreshProducts();
       await App.refreshCategories();
@@ -236,18 +306,15 @@ const InventoryModule = {
   },
 
   async deleteProduct(id, name) {
-    if (!confirm(`क्या आप "${name}" को हटाना चाहते हैं?`)) return;
+    if (!confirm(`क्या आप वाकई "${name}" को हटाना चाहते हैं?`)) return;
+
     try {
       await API.deleteProduct(id);
-      App.showToast(`"${name}" हटा दिया गया`, 'success');
+      App.showToast('सामान हटा दिया गया', 'info');
       await App.refreshProducts();
       await App.refreshCategories();
     } catch (err) {
-      App.showToast('डिलीट नहीं हो सका: ' + err.message, 'error');
+      App.showToast('हटाने में त्रुटि: ' + err.message, 'error');
     }
   }
 };
-
-function roundVal(val) {
-  return Math.round((val + Number.EPSILON) * 100) / 100;
-}

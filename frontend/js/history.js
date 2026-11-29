@@ -35,46 +35,78 @@ const HistoryModule = {
     emptyState?.classList.add('hidden');
 
     let html = '';
-    filtered.forEach(t => {
+    filtered.forEach((t, index) => {
       const d = new Date(t.trip_date);
       const dateFormatted = d.toLocaleDateString('hi-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+      const isLatest = index === 0;
 
       html += `
-        <div class="card card-padding" style="display: flex; flex-direction: column; justify-content: space-between; gap: 14px;">
-          <div>
-            <div style="display: flex; justify-content: space-between; align-items: flex-start;">
-              <div>
-                <span class="badge badge-blue">
-                  📅 ${t.trip_date} (${dateFormatted})
+        <article class="relative flex flex-col rounded-2xl bg-surface-container-lowest shadow-sm border border-outline-variant/30 overflow-hidden transition-all hover:shadow-md">
+          ${isLatest ? '<div class="h-1.5 w-full bg-primary"></div>' : ''}
+          <div class="p-4 flex flex-col gap-3">
+            <!-- Header row -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-col min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="font-headline-sm text-headline-sm text-on-surface font-extrabold truncate">मंडी ट्रिप #${t.id}</span>
+                  ${isLatest ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-primary-fixed text-on-primary-fixed font-label-sm text-[11px] font-bold">नवीनतम</span>' : ''}
+                </div>
+                <div class="flex items-center gap-1 text-secondary text-xs mt-0.5">
+                  <span class="material-symbols-outlined text-[15px]">event</span>
+                  <span class="font-medium text-on-surface-variant">${t.trip_date} (${dateFormatted})</span>
+                </div>
+              </div>
+              <div class="text-right flex flex-col items-end flex-shrink-0">
+                <span class="font-headline-sm text-headline-sm text-on-surface font-black tracking-tight">₹${t.total_purchase_cost.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
+                <span class="font-label-sm text-[11px] text-secondary">कुल खरीद बिल</span>
+              </div>
+            </div>
+
+            <!-- Mandi Location & Bag count badges -->
+            <div class="flex flex-wrap items-center gap-1.5 py-0.5">
+              <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container text-on-surface font-label-sm text-xs">
+                <span class="material-symbols-outlined text-[16px] text-primary">storefront</span>
+                <span class="font-semibold truncate">${t.title || 'सदर मंडी'}</span>
+              </div>
+              <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-secondary-container text-on-secondary-container font-label-sm text-xs">
+                <span class="material-symbols-outlined text-[16px]">inventory_2</span>
+                <span class="font-bold">${t.total_items} आइटम्स</span>
+              </div>
+              <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface-container-high text-on-surface-variant font-label-sm text-xs">
+                <span class="material-symbols-outlined text-[14px]">payments</span>
+                <span>कैश + UPI</span>
+              </div>
+            </div>
+
+            <!-- Profit Highlights Strip -->
+            <div class="flex items-center justify-between p-2.5 rounded-xl bg-primary-fixed/20 border border-primary/20">
+              <div class="flex items-center gap-2">
+                <span class="w-7 h-7 rounded-full bg-primary text-on-primary flex items-center justify-center flex-shrink-0">
+                  <span class="material-symbols-outlined text-[16px]">verified</span>
                 </span>
-                <h3 style="font-size: 16px; font-weight: 800; color: #0f172a; margin-top: 6px;">${t.title || 'खरीदारी'}</h3>
+                <div class="flex flex-col">
+                  <span class="font-label-sm text-[11px] text-on-surface-variant">अपेक्षित शुद्ध बचत / मुनाफा</span>
+                  <span class="font-headline-sm text-sm text-primary font-extrabold">+₹${t.total_profit.toLocaleString('en-IN', { minimumFractionDigits: 2 })} <span class="text-xs text-primary/80 font-semibold">(${t.margin_percent}% मार्जिन)</span></span>
+                </div>
               </div>
-              <span class="badge badge-slate">
-                ${t.total_items} आइटम्स
-              </span>
+              <span class="material-symbols-outlined text-primary text-[22px]">trending_up</span>
             </div>
 
-            <div class="grid-cols-2" style="margin-top: 12px; padding-top: 10px; border-top: 1px solid #f1f5f9; font-size: 12px;">
-              <div style="background: #f8fafc; padding: 10px; border-radius: 10px;">
-                <span style="color: #64748b; display: block; font-size: 10px; text-transform: uppercase; font-weight: 700;">कुल खरीद</span>
-                <strong style="font-size: 15px; color: #2563eb;">₹${t.total_purchase_cost.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
-              </div>
-              <div style="background: #ecfdf5; padding: 10px; border-radius: 10px;">
-                <span style="color: #059669; display: block; font-size: 10px; text-transform: uppercase; font-weight: 700;">शुद्ध मुनाफा</span>
-                <strong style="font-size: 15px; color: #059669;">+₹${t.total_profit.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
-              </div>
+            <!-- Action Buttons -->
+            <div class="flex items-center gap-2 pt-1">
+              <button class="flex-1 h-11 flex items-center justify-center gap-1.5 rounded-xl bg-primary text-on-primary font-label-lg text-xs font-bold active:translate-y-0.5 transition-all shadow-xs" onclick="HistoryModule.openDetailModal(${t.id})">
+                <span class="material-symbols-outlined text-[18px]">receipt_long</span>
+                <span>पूरी बिल पर्ची देखें</span>
+              </button>
+              <button class="w-11 h-11 flex items-center justify-center rounded-xl bg-surface-container text-primary hover:bg-surface-container-high active:scale-95 transition-transform flex-shrink-0" onclick="HistoryModule.shareTripWhatsApp(${t.id})" title="WhatsApp शेयर">
+                <span class="material-symbols-outlined text-[20px]">share</span>
+              </button>
+              <button class="w-11 h-11 flex items-center justify-center rounded-xl bg-surface-container text-secondary hover:text-on-surface active:scale-95 transition-transform flex-shrink-0" onclick="HistoryModule.printTripReceipt(${t.id})" title="प्रिंट करें">
+                <span class="material-symbols-outlined text-[20px]">print</span>
+              </button>
             </div>
           </div>
-
-          <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 8px;">
-            <span class="badge badge-green">
-              ${t.margin_percent}% मार्जिन
-            </span>
-            <button onclick="HistoryModule.openDetailModal(${t.id})" class="btn btn-outline btn-sm">
-              📄 पर्ची देखें
-            </button>
-          </div>
-        </div>
+        </article>
       `;
     });
 
@@ -89,30 +121,30 @@ const HistoryModule = {
       document.getElementById('histDetailSubtitle').innerText = `कुल ${Store.activeTrip.total_items} प्रकार का सामान लाया गया`;
 
       document.getElementById('histDetailMetrics').innerHTML = `
-        <div style="background: #eff6ff; padding: 10px; border-radius: 10px;">
-          <span style="font-size: 11px; color: #2563eb; display: block; font-weight: 700;">कुल खरीद लागत</span>
-          <strong style="font-size: 16px; color: #1d4ed8;">₹${Store.activeTrip.total_purchase_cost.toLocaleString('en-IN')}</strong>
+        <div class="p-3 rounded-xl bg-surface-container-low flex flex-col justify-between border border-outline-variant/30">
+          <span class="text-[11px] text-secondary font-semibold">कुल थोक खर्च</span>
+          <strong class="text-base text-on-surface font-extrabold mt-0.5">₹${Store.activeTrip.total_purchase_cost.toLocaleString('en-IN')}</strong>
         </div>
-        <div style="background: #f5f3ff; padding: 10px; border-radius: 10px;">
-          <span style="font-size: 11px; color: #7c3aed; display: block; font-weight: 700;">संभावित बिक्री राशि</span>
-          <strong style="font-size: 16px; color: #6d28d9;">₹${Store.activeTrip.total_selling_value.toLocaleString('en-IN')}</strong>
+        <div class="p-3 rounded-xl bg-surface-container-low flex flex-col justify-between border border-outline-variant/30">
+          <span class="text-[11px] text-secondary font-semibold">संभावित बिक्री राशि</span>
+          <strong class="text-base text-on-surface font-extrabold mt-0.5">₹${Store.activeTrip.total_selling_value.toLocaleString('en-IN')}</strong>
         </div>
-        <div style="background: #ecfdf5; padding: 10px; border-radius: 10px;">
-          <span style="font-size: 11px; color: #059669; display: block; font-weight: 700;">शुद्ध लाभ (${Store.activeTrip.margin_percent}%)</span>
-          <strong style="font-size: 16px; color: #047857;">+₹${Store.activeTrip.total_profit.toLocaleString('en-IN')}</strong>
+        <div class="p-3 rounded-xl bg-primary-fixed/25 flex flex-col justify-between border border-primary/20">
+          <span class="text-[11px] text-primary font-bold">शुद्ध लाभ (${Store.activeTrip.margin_percent}%)</span>
+          <strong class="text-base text-primary font-black mt-0.5">+₹${Store.activeTrip.total_profit.toLocaleString('en-IN')}</strong>
         </div>
       `;
 
       let rowsHtml = '';
       Store.activeTrip.items.forEach(it => {
         rowsHtml += `
-          <tr>
-            <td style="font-weight: 700; color: #0f172a;">${it.product_name}</td>
-            <td style="text-align: center; font-weight: 700;">${it.quantity} ${it.unit || ''}</td>
-            <td style="text-align: right;">₹${it.purchase_price.toFixed(2)}</td>
-            <td style="text-align: right; font-weight: 700; color: #2563eb;">₹${it.subtotal_purchase.toFixed(2)}</td>
-            <td style="text-align: right;">₹${it.selling_price.toFixed(2)}</td>
-            <td style="text-align: right; font-weight: 700; color: #059669;">+₹${it.profit.toFixed(2)}</td>
+          <tr class="border-b border-outline-variant/30">
+            <td class="py-2 px-2 text-left font-bold text-on-surface text-xs">${it.product_name}</td>
+            <td class="py-2 px-2 text-center font-bold text-on-surface text-xs">${it.quantity} ${it.unit || ''}</td>
+            <td class="py-2 px-2 text-right text-secondary text-xs">₹${it.purchase_price.toFixed(2)}</td>
+            <td class="py-2 px-2 text-right font-extrabold text-on-surface text-xs">₹${it.subtotal_purchase.toFixed(2)}</td>
+            <td class="py-2 px-2 text-right text-secondary text-xs">₹${it.selling_price.toFixed(2)}</td>
+            <td class="py-2 px-2 text-right font-extrabold text-primary text-xs">+₹${it.profit.toFixed(2)}</td>
           </tr>
         `;
       });
@@ -139,78 +171,80 @@ const HistoryModule = {
     document.getElementById('tripTitle').value = `${Store.activeTrip.title} (दोबारा)`;
     this.closeDetailModal();
     App.switchTab('planner');
-    App.showToast('पिछली खरीदारी चेकलिस्ट में लोड कर दी गई है!', 'success');
+    PlannerModule.renderTable();
+    PlannerModule.updateSummary();
+    App.showToast('सामान मंडी चेकलिस्ट में लोड हो गया! ✓');
   },
 
   async deleteTrip() {
     if (!Store.activeTrip) return;
-    if (!confirm(`क्या आप ${Store.activeTrip.trip_date} का यह खरीदारी रिकॉर्ड हटाना चाहते हैं?`)) return;
+    if (!confirm(`क्या आप वाकई इस ट्रिप (#${Store.activeTrip.id}) का रिकॉर्ड हटाना चाहते हैं?`)) return;
 
     try {
       await API.deleteTrip(Store.activeTrip.id);
-      App.showToast('रिकॉर्ड हटा दिया गया', 'success');
       this.closeDetailModal();
       await this.load();
-      await ReportsModule.load();
+      App.showToast('ट्रिप रिकॉर्ड हटा दिया गया');
     } catch (err) {
-      App.showToast('त्रुटि: ' + err.message, 'error');
+      App.showToast('हटाने में त्रुटि: ' + err.message, 'error');
     }
   },
 
-  getActiveTripBillData() {
-    if (!Store.activeTrip) return null;
-    const t = Store.activeTrip;
-    const items = (t.items || []).map(it => ({
-      name: it.product_name,
-      unit: it.unit || 'पेटी',
-      sub_info: '',
-      quantity: it.quantity,
-      purchase_price: it.purchase_price,
-      selling_price: it.selling_price,
-      subtotal_purchase: it.subtotal_purchase || (it.purchase_price * it.quantity),
-      subtotal_selling: it.subtotal_selling || (it.selling_price * it.quantity),
-      profit: it.profit || ((it.selling_price - it.purchase_price) * it.quantity)
-    }));
-
-    return {
-      trip_date: t.trip_date,
-      title: t.title || 'मंडी खरीदारी',
-      items: items,
-      total_items: t.total_items || items.length,
-      total_purchase: t.total_purchase_cost,
-      total_selling: t.total_selling_value,
-      total_profit: t.total_profit,
-      margin_percent: t.margin_percent
-    };
+  async shareTripWhatsApp(tripId) {
+    try {
+      const trip = Store.trips.find(t => t.id === tripId) || await API.getTripDetail(tripId);
+      const detail = await API.getTripDetail(tripId);
+      const billData = {
+        trip_date: detail.trip_date,
+        title: detail.title,
+        items: detail.items.map(it => ({
+          name: it.product_name,
+          unit: it.unit,
+          quantity: it.quantity,
+          purchase_price: it.purchase_price,
+          selling_price: it.selling_price,
+          subtotal_purchase: it.subtotal_purchase,
+          subtotal_selling: it.subtotal_selling,
+          profit: it.profit
+        })),
+        total_items: detail.total_items,
+        total_purchase: detail.total_purchase_cost,
+        total_selling: detail.total_selling_value,
+        total_profit: detail.total_profit,
+        margin_percent: detail.margin_percent
+      };
+      PrintHelper.shareWhatsApp(billData);
+    } catch (err) {
+      App.showToast('WhatsApp शेयर करने में समस्या: ' + err.message, 'error');
+    }
   },
 
-  printTrip() {
-    const data = this.getActiveTripBillData();
-    if (!data) return;
-    const html = PrintHelper.generateReceiptHtml(data);
-    PrintHelper.printHtml(html);
-  },
-
-  shareWhatsApp() {
-    const data = this.getActiveTripBillData();
-    if (!data) return;
-    PrintHelper.shareWhatsApp(data);
-  },
-
-  copyTripText() {
-    const data = this.getActiveTripBillData();
-    if (!data) return;
-    PrintHelper.copyText(data);
-  },
-
-  shareMobile() {
-    const data = this.getActiveTripBillData();
-    if (!data) return;
-    PrintHelper.shareMobile(data);
+  async printTripReceipt(tripId) {
+    try {
+      const detail = await API.getTripDetail(tripId);
+      const billData = {
+        trip_date: detail.trip_date,
+        title: detail.title,
+        items: detail.items.map(it => ({
+          name: it.product_name,
+          unit: it.unit,
+          quantity: it.quantity,
+          purchase_price: it.purchase_price,
+          selling_price: it.selling_price,
+          subtotal_purchase: it.subtotal_purchase,
+          subtotal_selling: it.subtotal_selling,
+          profit: it.profit
+        })),
+        total_items: detail.total_items,
+        total_purchase: detail.total_purchase_cost,
+        total_selling: detail.total_selling_value,
+        total_profit: detail.total_profit,
+        margin_percent: detail.margin_percent
+      };
+      const html = PrintHelper.generateReceiptHtml(billData);
+      PrintHelper.printHtml(html);
+    } catch (err) {
+      App.showToast('प्रिंट करने में समस्या: ' + err.message, 'error');
+    }
   }
 };
-
-if (typeof window !== 'undefined') {
-  window.HistoryModule = HistoryModule;
-}
-

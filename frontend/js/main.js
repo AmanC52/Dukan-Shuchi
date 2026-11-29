@@ -2,11 +2,40 @@
 
 const App = {
   async init() {
+    this.initTheme();
     PlannerModule.init();
+    CalculatorModule.init();
     await this.refreshProducts();
     await this.refreshCategories();
     await HistoryModule.load();
     this.registerPWA();
+  },
+
+  initTheme() {
+    const saved = localStorage.getItem('dukan_theme') || 'light';
+    const isDark = saved === 'dark';
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    this.updateThemeUI(isDark);
+  },
+
+  toggleTheme() {
+    const isDark = document.documentElement.classList.toggle('dark');
+    localStorage.setItem('dukan_theme', isDark ? 'dark' : 'light');
+    this.updateThemeUI(isDark);
+    this.showToast(isDark ? '🌙 डार्क मोड सक्रिय' : '☀️ लाइट मोड सक्रिय');
+  },
+
+  updateThemeUI(isDark) {
+    const btn = document.getElementById('themeToggleBtn');
+    if (btn) {
+      btn.innerHTML = isDark
+        ? '<span class="material-symbols-outlined text-[20px] text-primary">light_mode</span><span class="text-xs font-bold text-on-surface hidden sm:inline">दिन</span>'
+        : '<span class="material-symbols-outlined text-[20px] text-primary">dark_mode</span><span class="text-xs font-bold text-on-surface hidden sm:inline">रात</span>';
+    }
   },
 
   registerPWA() {
@@ -55,9 +84,16 @@ const App = {
     });
 
     // Reset Mobile Nav Icons
-    ['planner', 'inventory', 'history', 'reports'].forEach(t => {
+    ['calculator', 'planner', 'inventory', 'history', 'reports'].forEach(t => {
       const mobBtn = document.getElementById(`mobileNav-${t}`);
-      if (mobBtn) mobBtn.classList.remove('active');
+      if (mobBtn) {
+        mobBtn.classList.remove('active');
+        mobBtn.classList.remove('text-primary');
+        mobBtn.classList.remove('bg-primary-fixed/20');
+        mobBtn.classList.add('text-on-surface-variant');
+      }
+      const deskBtn = document.getElementById(`tabBtn-${t}`);
+      if (deskBtn) deskBtn.classList.remove('active-tab');
     });
 
     const activeTabEl = document.getElementById(`tab-${tab}`);
@@ -73,9 +109,12 @@ const App = {
     const activeMobBtn = document.getElementById(`mobileNav-${tab}`);
     if (activeMobBtn) {
       activeMobBtn.classList.add('active');
+      activeMobBtn.classList.remove('text-on-surface-variant');
+      activeMobBtn.classList.add('text-primary');
+      activeMobBtn.classList.add('bg-primary-fixed/20');
     }
 
-    // Toggle Sticky Planner Bar
+    // Toggle Sticky Planner Bar (only visible on planner tab)
     const bottomBar = document.getElementById('plannerBottomBar');
     if (bottomBar) {
       if (tab === 'planner') {
@@ -92,6 +131,8 @@ const App = {
       ReportsModule.load();
     } else if (tab === 'inventory') {
       InventoryModule.renderTable();
+    } else if (tab === 'calculator') {
+      CalculatorModule.calculate();
     }
   },
 
@@ -100,21 +141,31 @@ const App = {
     if (!container) return;
 
     const toast = document.createElement('div');
-    toast.className = `toast ${type}`;
-    toast.innerHTML = `<span>${message}</span>`;
+    toast.className = `toast ${type} flex items-center gap-2 px-4 py-2.5 rounded-xl bg-inverse-surface text-inverse-on-surface font-label-md text-label-md shadow-xl transition-all duration-300`;
+    toast.innerHTML = `
+      <span class="material-symbols-outlined text-[18px] text-primary">check_circle</span>
+      <span>${message}</span>
+    `;
 
     container.appendChild(toast);
 
     setTimeout(() => {
       toast.style.opacity = '0';
       toast.style.transform = 'translateY(-10px)';
-      setTimeout(() => toast.remove(), 300);
-    }, 3000);
+      setTimeout(() => {
+        if (typeof toast.remove === 'function') {
+          toast.remove();
+        } else if (toast.parentNode) {
+          toast.parentNode.removeChild(toast);
+        }
+      }, 300);
+    }, 2800);
   }
 };
 
 // Global shortcuts for HTML onclick handlers
 function switchTab(tab) { App.switchTab(tab); }
+function toggleTheme() { App.toggleTheme(); }
 function filterPlannerItems() { PlannerModule.filterSearch(); }
 function clearPlannerSearch() { PlannerModule.clearSearch(); }
 function selectAllPlanner(checked) { PlannerModule.selectAll(checked); }
